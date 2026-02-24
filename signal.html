@@ -1,0 +1,424 @@
+<!doctype html>
+<html lang="ko">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>신호등 실시간 상태</title>
+    <style>
+        :root {
+            --teal: #0f6271;
+            --road: #0b0b0b;
+            --line: #e6e6e6;
+            --on: #22c55e;
+            --off: #3f3f46;
+        }
+
+        body {
+            margin: 0;
+            font-family: system-ui, -apple-system, Segoe UI, Roboto, Arial, sans-serif;
+            background: #fafafa;
+            color: #111;
+        }
+
+        .wrap {
+            max-width: 1100px;
+            margin: 18px auto;
+            padding: 0 14px 18px 14px;
+        }
+
+        .header {
+            display: grid;
+            gap: 10px;
+            margin-bottom: 12px;
+        }
+
+        .panel {
+            border: 1px solid var(--line);
+            border-radius: 12px;
+            background: #fff;
+            padding: 12px 14px;
+            display: flex;
+            flex-wrap: wrap;
+            gap: 10px 14px;
+            align-items: center;
+            justify-content: space-between;
+        }
+
+        .mono {
+            font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+        }
+
+        .timeBox {
+            display: inline-flex;
+            align-items: baseline;
+            gap: 10px;
+        }
+
+        .timeTitle {
+            font-weight: 800;
+            letter-spacing: 0.2px;
+        }
+
+        .timeValue {
+            font-size: 16px;
+        }
+
+        .onPills {
+            display: inline-flex;
+            gap: 8px;
+            flex-wrap: wrap;
+            align-items: center;
+        }
+
+        .pill {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            padding: 6px 10px;
+            border-radius: 999px;
+            border: 1px solid var(--line);
+            background: #fff;
+            font-size: 14px;
+        }
+
+        .dot {
+            width: 10px;
+            height: 10px;
+            border-radius: 50%;
+            background: var(--off);
+        }
+
+        .dot.on {
+            background: var(--on);
+        }
+
+        /* Map */
+        .map {
+            position: relative;
+            width: 100%;
+            aspect-ratio: 16 / 9;
+            max-height: 70vh;
+            border-radius: 14px;
+            border: 1px solid var(--line);
+            background: #fff;
+            overflow: hidden;
+        }
+
+        /* Buildings */
+        .building {
+            position: absolute;
+            background: var(--teal);
+            color: #fff;
+            border-radius: 10px;
+            box-shadow: 0 6px 18px rgba(0, 0, 0, 0.08);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 10px;
+        }
+
+        .building .inner {
+            width: 100%;
+            height: 100%;
+            border: 2px solid rgba(255,255,255,0.18);
+            border-radius: 10px;
+            display: grid;
+            place-items: center;
+            gap: 6px;
+            padding: 10px;
+            text-align: center;
+        }
+
+        .icon {
+            font-size: 34px;
+            line-height: 1;
+        }
+
+        .label {
+            font-weight: 700;
+            letter-spacing: 0.2px;
+        }
+
+        /* Roads: ring */
+        .road {
+            position: absolute;
+            background: var(--road);
+        }
+
+        .road.top {
+            left: 22%;
+            right: 22%;
+            top: 18%;
+            height: 11%;
+        }
+
+        .road.bottom {
+            left: 30%;
+            right: 30%;
+            bottom: 18%;
+            height: 11%;
+        }
+
+        .road.left {
+            left: 18%;
+            top: 29%;
+            bottom: 29%;
+            width: 11%;
+        }
+
+        .road.right {
+            right: 18%;
+            top: 29%;
+            bottom: 29%;
+            width: 11%;
+        }
+
+        .center {
+            position: absolute;
+            left: 29%;
+            right: 29%;
+            top: 29%;
+            bottom: 29%;
+            background: #fff;
+        }
+
+        /* Signals */
+        .signal {
+            position: absolute;
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            padding: 8px 10px;
+            border-radius: 10px;
+            background: #111;
+            color: #fff;
+            border: 1px solid rgba(255,255,255,0.12);
+            user-select: none;
+            font-size: 14px;
+        }
+
+        .signal .lamp {
+            width: 14px;
+            height: 14px;
+            border-radius: 50%;
+            background: var(--off);
+            box-shadow: inset 0 0 0 2px rgba(255,255,255,0.08);
+        }
+
+        .signal.is-on .lamp {
+            background: var(--on);
+            box-shadow: 0 0 0 3px rgba(34,197,94,0.20);
+        }
+
+        .signal .name {
+            font-weight: 800;
+        }
+
+        /* Signal placements */
+        .signal[data-signal="A"] {
+            left: 50%;
+            bottom: 22%;
+            transform: translate(-50%, 50%);
+        }
+
+        .signal[data-signal="B"] {
+            right: 22%;
+            top: 50%;
+            transform: translate(50%, -50%);
+        }
+
+        .signal[data-signal="C"] {
+            left: 22%;
+            top: 50%;
+            transform: translate(-50%, -50%);
+        }
+
+        .signal[data-signal="D"] {
+            left: 50%;
+            top: 22%;
+            transform: translate(-50%, -50%);
+        }
+
+        /* Buildings placement */
+        .hospital {
+            left: 0%;
+            top: 0%;
+            width: 34%;
+            height: 30%;
+        }
+
+        .train {
+            right: 0%;
+            top: 0%;
+            width: 34%;
+            height: 30%;
+        }
+
+        .home {
+            left: 0%;
+            bottom: 0%;
+            width: 42%;
+            height: 30%;
+        }
+
+        .subway {
+            right: 0%;
+            bottom: 0%;
+            width: 42%;
+            height: 30%;
+        }
+
+        /* ===== Mobile optimize ===== */
+        .label { font-size: clamp(12px, 2.6vw, 16px); }
+        .icon { font-size: clamp(24px, 6vw, 36px); }
+        .signal { font-size: clamp(12px, 2.8vw, 14px); }
+
+        @media (max-width: 520px) {
+            .map { aspect-ratio: 1 / 1; max-height: none; }
+
+            .panel { gap: 8px 10px; padding: 10px 12px; }
+            .timeValue { font-size: 14px; }
+
+            .road.top, .road.bottom { height: 9%; }
+            .road.left, .road.right { width: 9%; }
+
+            .hospital, .train { width: 38%; height: 26%; }
+            .home, .subway { width: 48%; height: 26%; }
+
+            .signal[data-signal="A"] { bottom: 21%; }
+            .signal[data-signal="D"] { top: 21%; }
+        }
+    </style>
+</head>
+<body>
+    <div class="wrap">
+        <div class="header">
+            <div class="panel">
+                <div class="timeBox">
+                    <div class="timeTitle">현재 시간</div>
+                    <div class="mono timeValue" id="nowText"></div>
+                </div>
+
+                <div class="onPills">
+                    <div class="pill"><span class="dot" id="dotA"></span><span class="mono">A</span></div>
+                    <div class="pill"><span class="dot" id="dotB"></span><span class="mono">B</span></div>
+                    <div class="pill"><span class="dot" id="dotC"></span><span class="mono">C</span></div>
+                    <div class="pill"><span class="dot" id="dotD"></span><span class="mono">D</span></div>
+                    <div class="pill"><span class="mono">ON:</span><span class="mono" id="onList"></span></div>
+                </div>
+            </div>
+        </div>
+
+        <div class="map" id="map">
+            <div class="building hospital">
+                <div class="inner">
+                    <div class="icon">🏥</div>
+                    <div class="label">대학병원</div>
+                </div>
+            </div>
+
+            <div class="building train">
+                <div class="inner">
+                    <div class="icon">🚉</div>
+                    <div class="label">기차역</div>
+                </div>
+            </div>
+
+            <div class="building home">
+                <div class="inner">
+                    <div class="icon">🏠</div>
+                    <div class="label">내 집</div>
+                </div>
+            </div>
+
+            <div class="building subway">
+                <div class="inner">
+                    <div class="icon">🚇</div>
+                    <div class="label">지하철역</div>
+                </div>
+            </div>
+
+            <div class="center"></div>
+
+            <div class="road top"></div>
+            <div class="road right"></div>
+            <div class="road bottom"></div>
+            <div class="road left"></div>
+
+            <div class="signal" data-signal="A">
+                <span class="lamp"></span><span class="name">A</span><span>신호등</span>
+            </div>
+            <div class="signal" data-signal="B">
+                <span class="lamp"></span><span class="name">B</span><span>신호등</span>
+            </div>
+            <div class="signal" data-signal="C">
+                <span class="lamp"></span><span class="name">C</span><span>신호등</span>
+            </div>
+            <div class="signal" data-signal="D">
+                <span class="lamp"></span><span class="name">D</span><span>신호등</span>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // 내부 기준 값(프론트에 표시하지 않음)
+        const T0 = new Date("2026-02-24T15:00:00+09:00");
+        const PERIOD = 245;
+
+        function isOnByPhase(phase) {
+            const A = (phase >= 0 && phase < 60);
+            const B = (phase >= 80 && phase < 140);
+            const C = (phase >= 150 && phase < 210);
+            const D = (phase >= 220 && phase < 245) || (phase >= 0 && phase < 5);
+            return { A, B, C, D };
+        }
+
+        function mod(n, m) {
+            return ((n % m) + m) % m;
+        }
+
+        function secondsSinceT0(now) {
+            return Math.floor((now.getTime() - T0.getTime()) / 1000);
+        }
+
+        function setSignalUI(name, on) {
+            const el = document.querySelector(`.signal[data-signal="${name}"]`);
+            el.classList.toggle("is-on", on);
+
+            const dot = document.getElementById("dot" + name);
+            dot.classList.toggle("on", on);
+        }
+
+        function formatLocal(now) {
+            const y = now.getFullYear();
+            const m = String(now.getMonth() + 1).padStart(2, "0");
+            const d = String(now.getDate()).padStart(2, "0");
+            const hh = String(now.getHours()).padStart(2, "0");
+            const mm = String(now.getMinutes()).padStart(2, "0");
+            const ss = String(now.getSeconds()).padStart(2, "0");
+            return `${y}-${m}-${d} ${hh}:${mm}:${ss}`;
+        }
+
+        function tick() {
+            const now = new Date();
+            const elapsed = secondsSinceT0(now);
+            const phase = mod(elapsed, PERIOD);
+
+            const state = isOnByPhase(phase);
+
+            setSignalUI("A", state.A);
+            setSignalUI("B", state.B);
+            setSignalUI("C", state.C);
+            setSignalUI("D", state.D);
+
+            const onSignals = ["A", "B", "C", "D"].filter((k) => state[k]).join(", ");
+            document.getElementById("onList").textContent = onSignals.length ? onSignals : "(없음)";
+
+            document.getElementById("nowText").textContent = formatLocal(now);
+        }
+
+        tick();
+        setInterval(tick, 250);
+    </script>
+</body>
+</html>
